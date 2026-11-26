@@ -92,7 +92,6 @@ class PlayerCore(
 
     class PlaybackRequest(
         val epoch: Long,
-        val index: Int,
         var playWhenReady: Boolean,
         var seekToMs: Long?
     ) {
@@ -139,8 +138,17 @@ class PlayerCore(
     // --- commands -----------------------------------------------------------
 
     fun setQueue(songs: List<QueueSongInfo>, currentIndex: Int?, newPlayMode: String?): CommandResult {
+        val activeTrack = currentTrackOrNull()?.takeIf { engine != null || request != null }
+        val activeKey = activeTrack?.let(::trackIdentityKey)
+        val preservedIndex = when {
+            activeKey == null -> -1
+            currentTrackIndex in songs.indices &&
+                trackIdentityKey(songs[currentTrackIndex]) == activeKey -> currentTrackIndex
+            else -> songs.indexOfFirst { trackIdentityKey(it) == activeKey }
+        }
         tracks = songs
         currentTrackIndex = when {
+            preservedIndex >= 0 -> preservedIndex
             tracks.isEmpty() -> -1
             currentIndex == null -> 0
             currentIndex < 0 -> 0
@@ -148,6 +156,11 @@ class PlayerCore(
             else -> currentIndex
         }
         playMode = normalizePlayMode(newPlayMode)
+        // Queue refreshes can arrive after native auto-advance. Only a
+        // transport command may change the track of an existing engine.
+        if (activeTrack != null && preservedIndex < 0) {
+            return stop(clearQueue = false)
+        }
         notifyChanged("transition")
         return CommandResult(success = true)
     }
@@ -408,12 +421,12 @@ class PlayerCore(
         }
         val normalizedIndex = ((index % tracks.size) + tracks.size) % tracks.size
         val track = tracks[normalizedIndex]
+        currentTrackIndex = normalizedIndex
 
         val requestEpoch = epoch + 1
         epoch = requestEpoch
         val playbackRequest = PlaybackRequest(
             epoch = requestEpoch,
-            index = normalizedIndex,
             playWhenReady = playWhenReady,
             seekToMs = startAtMs?.coerceAtLeast(0L)
         )
@@ -431,13 +444,13 @@ class PlayerCore(
                     return@post
                 }
                 if (target != null) {
-                    currentTrackIndex = normalizedIndex
-                    beginPlayback(playbackRequest, track, target)
+                    val selectedTrack = currentTrackOrNull() ?: return@post
+                    beginPlayback(playbackRequest, selectedTrack, target)
                     return@post
                 }
                 Log.w(TAG, "Skipping unresolved track=${track.name} deviceId=${track.deviceId}")
                 requestPlayback(
-                    normalizedIndex + direction,
+                    currentTrackIndex + direction,
                     playWhenReady = playbackRequest.playWhenReady,
                     startAtMs = playbackRequest.seekToMs,
                     direction = direction,
