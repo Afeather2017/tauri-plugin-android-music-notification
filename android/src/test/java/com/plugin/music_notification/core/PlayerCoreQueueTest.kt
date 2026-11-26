@@ -137,6 +137,58 @@ class PlayerCoreQueueTest {
     }
 
     @Test
+    fun setQueue_ignoresStaleIndexAfterNativeAdvance() {
+        val harness = harnessWithQueue(1L, 2L)
+        harness.core.next()
+        harness.stepResolve()
+        val engine = harness.engines.single()
+        engine.firePrepared()
+        engine.advanceTo(25_000)
+
+        harness.core.setQueue(listOf(song(1L), song(2L).copy(lufs = -15.0)), 0, "sequential")
+
+        val snapshot = harness.core.snapshot()
+        assertEquals(1, snapshot.queue.currentIndex)
+        assertEquals(2L, snapshot.currentSongId)
+        assertEquals(-15.0, harness.core.currentTrackOrNull()?.lufs)
+        assertTrue(snapshot.runtime.isPlaying)
+        assertEquals(25_000L, snapshot.runtime.positionMs)
+        assertFalse(engine.released)
+    }
+
+    @Test
+    fun setQueue_remapsSelectionWhileTrackResolves() {
+        val harness = harnessWithQueue(1L, 2L)
+        harness.core.next()
+
+        harness.core.setQueue(listOf(song(2L), song(1L)), 1, "shuffle")
+        harness.stepResolve()
+        val engine = harness.engines.single()
+        engine.firePrepared()
+
+        assertEquals(0, harness.core.currentTrackIndex)
+        assertEquals(2L, harness.core.snapshot().currentSongId)
+        assertEquals("https://example.test/audio/2", engine.sourceUrl)
+        assertTrue(engine.isPlaying)
+    }
+
+    @Test
+    fun setQueue_stopsPlaybackWhenActiveTrackIsRemoved() {
+        val harness = harnessWithQueue(1L, 2L)
+        harness.core.next()
+        harness.stepResolve()
+        val engine = harness.engines.single()
+        engine.firePrepared()
+
+        harness.core.setQueue(listOf(song(1L)), 0, "sequential")
+
+        assertTrue(engine.released)
+        assertEquals("idle", harness.core.status)
+        assertEquals(1L, harness.core.snapshot().currentSongId)
+        assertEquals(0L, harness.core.runtimeSnapshot().positionMs)
+    }
+
+    @Test
     fun setQueue_onEmptyListClearsSelection() {
         val harness = harnessWithQueue(1L)
 
