@@ -511,6 +511,12 @@ class PlayerCore(
                     handleEnginePrepared(playbackRequest, track, target)
                 }
 
+                override fun onIsPlayingChanged() {
+                    if (engine === newEngine && request == null && !newEngine.isInErrorState) {
+                        notifyChanged("transition")
+                    }
+                }
+
                 override fun onError(what: Int, extra: Int) {
                     val activeRequest = request
                     if (engine !== newEngine || (activeRequest != null && activeRequest !== playbackRequest)) {

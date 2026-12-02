@@ -12,6 +12,7 @@ class FakeEngine : PlaybackEngine {
         private set
     var playing = false
         private set
+    var startImmediately = true
     var position = 0
         private set
     var leftVolume = 1f
@@ -38,7 +39,7 @@ class FakeEngine : PlaybackEngine {
 
     override fun start() {
         events += "start"
-        playing = true
+        if (startImmediately) playing = true
     }
 
     override fun pause() {
@@ -74,6 +75,11 @@ class FakeEngine : PlaybackEngine {
     fun firePrepared() {
         prepared = true
         callbacks?.onPrepared()
+    }
+
+    fun fireIsPlayingChanged(isPlaying: Boolean) {
+        playing = isPlaying
+        callbacks?.onIsPlayingChanged()
     }
 
     fun fireError(what: Int = 1, extra: Int = 0) {

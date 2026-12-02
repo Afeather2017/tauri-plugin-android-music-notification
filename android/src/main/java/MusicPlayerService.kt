@@ -860,9 +860,10 @@ class MusicPlayerService : Service() {
         val runtime = core.runtimeSnapshot()
         val playbackState = if (core.hasEngine()) {
             val state = if (runtime.isPlaying) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_PAUSED
+            val speed = if (runtime.isPlaying) 1f else 0f
             PlaybackStateCompat.Builder()
                 .setActions(availableActions)
-                .setState(state, runtime.positionMs, 1.0f)
+                .setState(state, runtime.positionMs, speed)
                 .build()
         } else {
             PlaybackStateCompat.Builder()

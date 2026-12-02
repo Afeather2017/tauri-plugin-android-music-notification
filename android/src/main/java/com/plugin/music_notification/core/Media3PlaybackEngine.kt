@@ -72,6 +72,10 @@ class Media3PlaybackEngine(private val context: Context) : PlaybackEngine {
                     }
                 }
 
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    callbacks.onIsPlayingChanged()
+                }
+
                 override fun onPlayerError(error: PlaybackException) {
                     Log.w(TAG, "Playback failed", error)
                     isPrepared = false
