@@ -61,6 +61,37 @@ class PlayerCoreLifecycleTest {
     }
 
     @Test
+    fun asyncPlayingChanges_publishTransitionsForTheActiveEngine() {
+        val harness = harnessWithQueue(1L)
+        val statuses = mutableListOf<String>()
+        harness.core.addListener(object : PlayerCore.Listener {
+            override fun onPlaybackChanged(reason: String, message: String?) {
+                statuses += harness.core.status
+            }
+
+            override fun onTrackStarted(track: QueueSongInfo, target: PlaybackTarget) = Unit
+        })
+
+        harness.core.playIndex(0, playWhenReady = true, startAtMs = null)
+        harness.stepResolve()
+        val engine = harness.engines.single()
+        engine.startImmediately = false
+        engine.firePrepared()
+        assertEquals("paused", statuses.last())
+        statuses.clear()
+
+        engine.fireIsPlayingChanged(true)
+        engine.fireIsPlayingChanged(false)
+        engine.fireIsPlayingChanged(true)
+        assertEquals(listOf("playing", "paused", "playing"), statuses)
+
+        harness.core.stop(clearQueue = false)
+        statuses.clear()
+        engine.fireIsPlayingChanged(false)
+        assertTrue(statuses.isEmpty())
+    }
+
+    @Test
     fun staleResolutionAfterPause_isDropped() {
         val harness = harnessWithQueue(1L)
 

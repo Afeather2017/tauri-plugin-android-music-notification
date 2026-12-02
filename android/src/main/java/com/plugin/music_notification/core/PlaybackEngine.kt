@@ -38,6 +38,7 @@ interface PlaybackEngine {
 
 interface EngineCallbacks {
     fun onPrepared()
+    fun onIsPlayingChanged()
 
     /** [what]/[extra] are the platform error codes; see [android.media.MediaPlayer]. */
     fun onError(what: Int, extra: Int)
