@@ -204,12 +204,14 @@ class PlayerCore(
         return playIndex(0, playWhenReady = true, startAtMs = null)
     }
 
-    fun next(): CommandResult {
+    fun next(): CommandResult = advanceToNext(startAtMs = null)
+
+    private fun advanceToNext(startAtMs: Long?): CommandResult {
         if (tracks.isEmpty()) {
             return CommandResult(success = false, message = "No tracks in queue")
         }
         if (playMode == "loop" && currentTrackIndex in tracks.indices) {
-            requestPlayback(currentTrackIndex, playWhenReady = true, startAtMs = null, direction = 1, remaining = tracks.size)
+            requestPlayback(currentTrackIndex, playWhenReady = true, startAtMs = startAtMs, direction = 1, remaining = tracks.size)
             return CommandResult(success = true)
         }
         currentTrackIndex = if (currentTrackIndex in tracks.indices) {
@@ -217,7 +219,7 @@ class PlayerCore(
         } else {
             0
         }
-        requestPlayback(currentTrackIndex, playWhenReady = true, startAtMs = null, direction = 1, remaining = tracks.size)
+        requestPlayback(currentTrackIndex, playWhenReady = true, startAtMs = startAtMs, direction = 1, remaining = tracks.size)
         return CommandResult(success = true)
     }
 
@@ -537,7 +539,7 @@ class PlayerCore(
                         Log.d(TAG, "Ignoring stale onCompletion for epoch=$requestEpoch current=$epoch")
                         return
                     }
-                    next()
+                    advanceToNext(startAtMs = 0L)
                 }
             }
         )
