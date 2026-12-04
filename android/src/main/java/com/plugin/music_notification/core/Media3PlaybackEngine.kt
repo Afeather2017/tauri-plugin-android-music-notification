@@ -72,8 +72,16 @@ class Media3PlaybackEngine(private val context: Context) : PlaybackEngine {
                     }
                 }
 
-                override fun onIsPlayingChanged(isPlaying: Boolean) {
-                    callbacks.onIsPlayingChanged()
+                override fun onEvents(player: Player, events: Player.Events) {
+                    val state = player.playbackState
+                    val stateChanged = events.containsAny(
+                        Player.EVENT_PLAYBACK_STATE_CHANGED,
+                        Player.EVENT_PLAY_WHEN_READY_CHANGED,
+                        Player.EVENT_IS_PLAYING_CHANGED
+                    )
+                    if (stateChanged && (state == Player.STATE_READY || state == Player.STATE_BUFFERING)) {
+                        callbacks.onPlaybackStateChanged()
+                    }
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
@@ -125,6 +133,9 @@ class Media3PlaybackEngine(private val context: Context) : PlaybackEngine {
 
     override val isPlaying: Boolean
         get() = player?.isPlaying == true
+
+    override val isBuffering: Boolean
+        get() = player?.let { it.playWhenReady && it.playbackState == Player.STATE_BUFFERING } == true
 
     override val currentPositionMs: Int
         get() = player?.currentPosition?.coerceIn(0, Int.MAX_VALUE.toLong())?.toInt() ?: 0

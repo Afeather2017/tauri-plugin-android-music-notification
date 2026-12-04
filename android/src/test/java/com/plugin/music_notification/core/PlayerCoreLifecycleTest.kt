@@ -61,7 +61,7 @@ class PlayerCoreLifecycleTest {
     }
 
     @Test
-    fun asyncPlayingChanges_publishTransitionsForTheActiveEngine() {
+    fun asyncBufferingChanges_publishTransitionsForTheActiveEngine() {
         val harness = harnessWithQueue(1L)
         val statuses = mutableListOf<String>()
         harness.core.addListener(object : PlayerCore.Listener {
@@ -75,20 +75,42 @@ class PlayerCoreLifecycleTest {
         harness.core.playIndex(0, playWhenReady = true, startAtMs = null)
         harness.stepResolve()
         val engine = harness.engines.single()
-        engine.startImmediately = false
+        engine.setWaitingForData(true)
+        assertEquals("loading", statuses.last())
         engine.firePrepared()
-        assertEquals("paused", statuses.last())
-        statuses.clear()
+        assertEquals("buffering", statuses.last())
 
-        engine.fireIsPlayingChanged(true)
-        engine.fireIsPlayingChanged(false)
-        engine.fireIsPlayingChanged(true)
-        assertEquals(listOf("playing", "paused", "playing"), statuses)
+        statuses.clear()
+        engine.setWaitingForData(false)
+        engine.advanceTo(8_000)
+        engine.setWaitingForData(true)
+        assertFalse(harness.core.runtimeSnapshot().isPlaying)
+        assertEquals(8_000L, harness.core.runtimeSnapshot().positionMs)
+        engine.setWaitingForData(false)
+        assertEquals(listOf("playing", "buffering", "playing"), statuses)
 
         harness.core.stop(clearQueue = false)
         statuses.clear()
-        engine.fireIsPlayingChanged(false)
+        engine.setWaitingForData(true)
         assertTrue(statuses.isEmpty())
+    }
+
+    @Test
+    fun pauseDuringBuffering_preventsAutomaticResume() {
+        val harness = harnessWithQueue(1L)
+        harness.core.playIndex(0, playWhenReady = true, startAtMs = null)
+        harness.stepResolve()
+        val engine = harness.engines.single()
+        engine.firePrepared()
+        engine.setWaitingForData(true)
+
+        harness.core.pause()
+        assertEquals("paused", harness.core.status)
+        engine.setWaitingForData(false)
+        assertEquals("paused", harness.core.status)
+
+        harness.core.resume()
+        assertEquals("playing", harness.core.status)
     }
 
     @Test

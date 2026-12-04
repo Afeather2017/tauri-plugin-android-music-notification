@@ -111,6 +111,7 @@ class PlayerCore(
             engine == null -> "idle"
             engine?.isInErrorState == true -> "error"
             engine?.isPlaying == true -> "playing"
+            engine?.isBuffering == true -> "buffering"
             else -> "paused"
         }
 
@@ -513,7 +514,7 @@ class PlayerCore(
                     handleEnginePrepared(playbackRequest, track, target)
                 }
 
-                override fun onIsPlayingChanged() {
+                override fun onPlaybackStateChanged() {
                     if (engine === newEngine && request == null && !newEngine.isInErrorState) {
                         notifyChanged("transition")
                     }

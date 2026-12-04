@@ -125,7 +125,7 @@ export async function playTrackAtIndex(
 
 export type PlaybackSnapshotReason = 'tick' | 'transition' | 'error'
 
-export type NativePlaybackStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'error'
+export type NativePlaybackStatus = 'idle' | 'loading' | 'playing' | 'buffering' | 'paused' | 'error'
 
 export interface PlaybackSnapshotEvent {
   reason: PlaybackSnapshotReason;
