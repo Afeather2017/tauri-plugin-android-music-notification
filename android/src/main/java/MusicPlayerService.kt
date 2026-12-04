@@ -451,6 +451,7 @@ class MusicPlayerService : Service() {
                     if (!httpServerRunning) {
                         startEmbeddedServer()
                     }
+                    Unit
                 }
                 ACTION_STOP_SERVICE -> {
                     Log.d(TAG, "Action: STOP_SERVICE")

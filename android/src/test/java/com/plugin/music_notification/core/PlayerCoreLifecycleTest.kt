@@ -322,10 +322,12 @@ class PlayerCoreLifecycleTest {
         // Each completion re-requests the same track through the fast path;
         // the reused engine's callbacks must stay live for the next one.
         for (round in 2..4) {
+            harness.engines[0].advanceTo(FakeEngine.DURATION_MS)
             harness.engines[0].fireCompletion()
             harness.runUntilIdle()
             assertEquals("completion #${round - 1} must re-request the track", round, harness.resolver.resolved.size)
             assertEquals("playing", harness.core.status)
+            assertEquals(0L, harness.core.runtimeSnapshot().positionMs)
         }
         assertEquals(1, harness.engines.size)
     }
