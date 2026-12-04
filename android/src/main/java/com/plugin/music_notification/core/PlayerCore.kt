@@ -259,7 +259,9 @@ class PlayerCore(
             }
         }
         engine?.let {
-            if (it.isPlaying) {
+            // isPlaying is false while the engine buffers with play intent
+            // still set, so a prepared engine is always told to pause.
+            if (it.isPrepared || it.isPlaying) {
                 it.pause()
             }
         }
@@ -480,9 +482,9 @@ class PlayerCore(
                 }
                 notifyChanged("transition")
             } else {
-                if (activeEngine.isPlaying) {
-                    activeEngine.pause()
-                }
+                // The seek above can leave the engine buffering (isPlaying
+                // false) with play intent still set, so pause unconditionally.
+                activeEngine.pause()
                 notifyChanged("transition")
             }
             listeners.forEach { it.onTrackStarted(track, target) }
