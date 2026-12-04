@@ -27,6 +27,8 @@ interface PlaybackEngine {
     val isInErrorState: Boolean
 
     val isPlaying: Boolean
+    /** True while waiting for media with playback requested. */
+    val isBuffering: Boolean
 
     val currentPositionMs: Int
 
@@ -38,7 +40,7 @@ interface PlaybackEngine {
 
 interface EngineCallbacks {
     fun onPrepared()
-    fun onIsPlayingChanged()
+    fun onPlaybackStateChanged()
 
     /** [what]/[extra] are the platform error codes; see [android.media.MediaPlayer]. */
     fun onError(what: Int, extra: Int)

@@ -12,6 +12,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Binder
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -232,6 +233,12 @@ class MusicPlayerService : Service() {
                 core.pause()
             }
 
+            override fun onCustomAction(action: String?, extras: Bundle?) {
+                if (action == ACTION_PAUSE) {
+                    core.pause()
+                }
+            }
+
             override fun onSkipToNext() {
                 core.next()
             }
@@ -271,7 +278,7 @@ class MusicPlayerService : Service() {
                 updateNotification()
                 emitPlaybackSnapshot(reason, message)
                 manageTicker()
-                if (core.status == "loading" || core.status == "playing") {
+                if (core.status == "loading" || core.status == "playing" || core.status == "buffering") {
                     ensureForeground()
                 }
                 updateServiceLifetime()
@@ -774,7 +781,7 @@ class MusicPlayerService : Service() {
         val description = mediaMetadata?.description
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
 
-        val isPlaying = core.status == "playing"
+        val canPause = core.status == "playing" || core.status == "buffering"
         val title = if (core.hasEngine()) {
             description?.title ?: "Music Player"
         } else if (core.currentTrackIndex in core.tracks.indices) {
@@ -782,15 +789,15 @@ class MusicPlayerService : Service() {
         } else {
             "No song is playing"
         }
-        val playPauseIntent = if (isPlaying) {
+        val playPauseIntent = if (canPause) {
             createServiceActionPendingIntent(ACTION_PAUSE, 2)
         } else {
             createServiceActionPendingIntent(ACTION_RESUME, 3)
         }
 
         val playPauseAction = NotificationCompat.Action(
-            if (isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
-            if (isPlaying) "Pause" else "Play",
+            if (canPause) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
+            if (canPause) "Pause" else "Play",
             playPauseIntent
         )
 
@@ -810,11 +817,11 @@ class MusicPlayerService : Service() {
             .setContentText(description?.subtitle ?: "")
             .setSubText(description?.description ?: "")
             .setContentIntent(controller.sessionActivity)
-            .setDeleteIntent(createServiceActionPendingIntent(ACTION_STOP, 5))
+            .setDeleteIntent(if (canPause) null else createServiceActionPendingIntent(ACTION_STOP, 5))
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setLargeIcon(currentArtworkBitmap)
-            .setOngoing(isPlaying)
+            .setOngoing(canPause)
             .addAction(previousAction)
             .addAction(playPauseAction)
             .addAction(nextAction)
@@ -859,12 +866,20 @@ class MusicPlayerService : Service() {
 
         val runtime = core.runtimeSnapshot()
         val playbackState = if (core.hasEngine()) {
-            val state = if (runtime.isPlaying) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_PAUSED
+            val state = when (core.status) {
+                "playing" -> PlaybackStateCompat.STATE_PLAYING
+                "buffering" -> PlaybackStateCompat.STATE_BUFFERING
+                else -> PlaybackStateCompat.STATE_PAUSED
+            }
             val speed = if (runtime.isPlaying) 1f else 0f
-            PlaybackStateCompat.Builder()
+            val builder = PlaybackStateCompat.Builder()
                 .setActions(availableActions)
                 .setState(state, runtime.positionMs, speed)
-                .build()
+            if (state == PlaybackStateCompat.STATE_BUFFERING) {
+                // Android 13+ puts a spinner in the main transport slot.
+                builder.addCustomAction(ACTION_PAUSE, "Pause", android.R.drawable.ic_media_pause)
+            }
+            builder.build()
         } else {
             PlaybackStateCompat.Builder()
                 .setActions(availableActions)

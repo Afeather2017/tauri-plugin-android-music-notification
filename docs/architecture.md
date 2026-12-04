@@ -47,7 +47,12 @@ mirror it.**
 4. **Reported status is derived, not stored**:
    `request != null → "loading"`, `engine == null → "idle"`,
    `engine.isInErrorState → "error"`, `engine.isPlaying → "playing"`,
+   `engine.isBuffering → "buffering"`,
    else `"paused"`.
+
+Media3 reports buffering while it waits for data with play intent set. The
+media session reports zero speed during this state. Pausing clears play
+intent so playback stays paused when data becomes available.
 
 The only parked values are position/duration remembered across engine
 release or process restore (no player exists to ask), and restores always

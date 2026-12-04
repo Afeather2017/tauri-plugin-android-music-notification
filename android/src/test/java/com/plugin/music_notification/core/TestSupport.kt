@@ -12,7 +12,8 @@ class FakeEngine : PlaybackEngine {
         private set
     var playing = false
         private set
-    var startImmediately = true
+    private var playWhenReady = false
+    private var waitingForData = false
     var position = 0
         private set
     var leftVolume = 1f
@@ -35,15 +36,19 @@ class FakeEngine : PlaybackEngine {
         released = false
         prepared = false
         error = false
+        playWhenReady = false
+        waitingForData = false
     }
 
     override fun start() {
         events += "start"
-        if (startImmediately) playing = true
+        playWhenReady = true
+        playing = !waitingForData
     }
 
     override fun pause() {
         events += "pause"
+        playWhenReady = false
         playing = false
     }
 
@@ -63,11 +68,14 @@ class FakeEngine : PlaybackEngine {
         released = true
         prepared = false
         playing = false
+        playWhenReady = false
+        waitingForData = false
     }
 
     override val isPrepared: Boolean get() = prepared
     override val isInErrorState: Boolean get() = error
     override val isPlaying: Boolean get() = playing
+    override val isBuffering: Boolean get() = waitingForData && playWhenReady
     override val currentPositionMs: Int get() = position
     override val durationMs: Int get() = if (prepared) reportedDurationMs else 0
     override val sourceUrl: String? get() = url
@@ -77,9 +85,10 @@ class FakeEngine : PlaybackEngine {
         callbacks?.onPrepared()
     }
 
-    fun fireIsPlayingChanged(isPlaying: Boolean) {
-        playing = isPlaying
-        callbacks?.onIsPlayingChanged()
+    fun setWaitingForData(waiting: Boolean) {
+        waitingForData = waiting
+        playing = playWhenReady && !waiting
+        callbacks?.onPlaybackStateChanged()
     }
 
     fun fireError(what: Int = 1, extra: Int = 0) {
